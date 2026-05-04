@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>온포인트 성장 트리 — 태블릿 앱 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FAF6EE;
+    --paper:#F2EBDA;
+    --paper-2:#EADFC4;
+    --forest:#2D5F3F;
+    --forest-deep:#1F4530;
+    --moss:#87A878;
+    --moss-light:#B8CFA0;
+    --terracotta:#D97757;
+    --terracotta-deep:#B85B3D;
+    --earth:#6B4423;
+    --earth-light:#9C7349;
+    --sky:#E8DDC7;
+    --ink:#1F2E25;
+    --ink-soft:#3F4F44;
+    --gold:#D9A441;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  html,body{
+    background:#2A2520;
+    min-height:100vh;
+    font-family:'Gowun Dodum', sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+
+  body{
+    background:
+      radial-gradient(ellipse at 30% 20%, #3a342c 0%, #2A2520 50%, #1d1916 100%);
+    padding:32px 16px 80px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+  }
+
+  /* Stage label outside */
+  .meta{
+    color:#bdb09a;
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:13px;
+    letter-spacing:.04em;
+    text-align:center;
+  }
+  .meta strong{
+    color:#e8dcc1;
+    font-weight:600;
+    font-style:normal;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    font-size:11px;
+  }
+
+  /* Tablet frame */
+  .tablet{
+    width:min(1180px, 96vw);
+    aspect-ratio: 4/3;
+    background:#0e0c09;
+    border-radius:34px;
+    padding:18px;
+    box-shadow:
+      0 40px 80px -20px rgba(0,0,0,.6),
+      0 0 0 1px rgba(255,255,255,.04),
+      inset 0 0 0 2px #2a241d;
+    position:relative;
+  }
+  .tablet::before{
+    /* speaker dot */
+    content:"";
+    position:absolute;
+    top:50%;
+    left:8px;
+    transform:translateY(-50%);
+    width:6px;height:6px;border-radius:50%;
+    background:#1f1a14;
+    box-shadow:0 0 0 1px #38302a inset;
+  }
+  .tablet::after{
+    /* camera dot */
+    content:"";
+    position:absolute;
+    top:50%;
+    right:8px;
+    transform:translateY(-50%);
+    width:6px;height:6px;border-radius:50%;
+    background:#1f1a14;
+    box-shadow:0 0 0 1px #38302a inset;
+  }
+
+  .screen{
+    width:100%;height:100%;
+    border-radius:18px;
+    overflow:hidden;
+    background:var(--cream);
+    background-image:
+      radial-gradient(circle at 12% 14%, rgba(217,117,87,.06) 0%, transparent 35%),
+      radial-gradient(circle at 88% 86%, rgba(45,95,63,.07) 0%, transparent 40%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.32  0 0 0 0 0.18  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    position:relative;
+  }
+
+  /* Screens */
+  .view{
+    position:absolute;inset:0;
+    display:none;
+    flex-direction:column;
+    padding:38px 48px 32px;
+  }
+  .view.is-active{display:flex; animation:fadeUp .5s ease both;}
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(8px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  /* Top bar */
+  .topbar{
+    display:flex;justify-content:space-between;align-items:center;
+    padding-bottom:18px;
+    border-bottom:1.5px dashed rgba(45,95,63,.25);
+  }
+  .brand{
+    display:flex;align-items:center;gap:14px;
+  }
+  .brand-mark{
+    width:42px;height:42px;
+    border-radius:12px;
+    background:var(--forest);
+    color:var(--cream);
+    display:grid;place-items:center;
+    font-family:'Gowun Batang',serif;
+    font-size:22px;font-weight:700;
+    box-shadow:0 4px 0 var(--forest-deep);
+  }
+  .brand-text{
+    line-height:1.15;
+  }
+  .brand-text .ko{
+    font-family:'Gowun Batang',serif;
+    font-size:16px;color:var(--forest-deep);
+    font-weight:700;
+    letter-spacing:.02em;
+  }
+  .brand-text .en{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:11px;
+    color:var(--ink-soft);
+    letter-spacing:.05em;
+  }
+  .top-meta{
+    display:flex;gap:18px;align-items:center;
+    font-size:14px;color:var(--ink-soft);
+  }
+  .weather{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--paper);
+    padding:6px 12px;border-radius:99px;
+    font-family:'Gowun Batang',serif;
+    color:var(--earth);
+  }
+
+  /* ===== HOME ===== */
+  .home-title{
+    margin:36px 0 6px;
+    font-family:'Gowun Batang', serif;
+    font-size:46px;
+    font-weight:700;
+    color:var(--forest-deep);
+    line-height:1.15;
+    letter-spacing:-.01em;
+  }
+  .home-title .accent{
+    color:var(--terracotta);
+    font-family:'Gaegu',cursive;
+    display:inline-block;
+    transform:rotate(-2deg);
+  }
+  .home-sub{
+    font-family:'Gowun Dodum',sans-serif;
+    color:var(--ink-soft);
+    font-size:17px;
+  }
+  .home-sub em{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    color:var(--terracotta-deep);
+    font-weight:500;
+  }
+
+  .kids-grid{
+    margin-top:28px;
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:14px;
+    flex:1;
+    align-content:start;
+  }
+  .kid{
+    background:var(--paper);
+    border:none;
+    border-radius:18px;
+    padding:14px 10px 12px;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    cursor:pointer;
+    transition:transform .2s, box-shadow .2s;
+    box-shadow:0 3px 0 var(--paper-2);
+    font-family:inherit;
+    -webkit-tap-highlight-color: rgba(45,95,63,.15);
+    touch-action: manipulation;
+  }
+  .kid > *{pointer-events:none;}
+  .kid:hover{transform:translateY(-3px);box-shadow:0 6px 0 var(--paper-2), 0 8px 16px rgba(45,95,63,.12);}
+  .kid:active{transform:translateY(0); box-shadow:0 1px 0 var(--paper-2);}
+  .kid-avatar{
+    width:54px;height:54px;border-radius:50%;
+    display:grid;place-items:center;
+    font-size:28px;
+    background:var(--cream);
+    border:2px solid var(--moss-light);
+  }
+  .kid-name{
+    font-family:'Gowun Batang',serif;
+    font-size:17px;
+    font-weight:700;
+    color:var(--forest-deep);
+    display:block;
+  }
+  .kid-class{
+    font-size:10px;
+    color:var(--ink-soft);
+    letter-spacing:.06em;
+    display:block;
+  }
+  .kid-mini{
+    margin-top:2px;
+    display:flex;gap:3px;align-items:center;
+    font-family:'Gaegu',cursive;
+    font-size:14px;
+    color:var(--terracotta-deep);
+  }
+  .kid-mini .leaf{font-size:12px;}
+
+  .home-footer{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:18px;padding-top:14px;
+    border-top:1.5px dashed rgba(45,95,63,.18);
+    color:var(--ink-soft);
+    font-size:13px;
+  }
+  .teacher-btn{
+    background:transparent;border:1.5px solid var(--earth-light);
+    color:var(--earth);
+    padding:8px 18px;border-radius:99px;
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:13px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+    transition:all .2s;
+  }
+  .teacher-btn:hover{background:var(--earth);color:var(--cream);}
+
+  /* ===== ACTIVITY SELECT ===== */
+  .greet{
+    margin-top:20px;
+    display:flex;align-items:center;gap:18px;
+  }
+  .greet-tree{
+    width:64px;height:64px;flex-shrink:0;
+    border-radius:50%;
+    background:var(--sky);
+    display:grid;place-items:center;
+    box-shadow:inset 0 -3px 0 var(--paper-2);
+  }
+  .greet-tree svg{width:46px;height:46px;}
+  .greet h2{
+    font-family:'Gowun Batang',serif;
+    font-size:34px;
+    font-weight:700;
+    color:var(--forest-deep);
+    line-height:1.2;
+  }
+  .greet h2 .name{color:var(--terracotta);}
+  .greet p{
+    color:var(--ink-soft);
+    font-size:15px;
+    margin-top:2px;
+  }
+  .greet-points{
+    margin-left:auto;
+    text-align:right;
+  }
+  .greet-points .num{
+    font-family:'Fraunces',serif;
+    font-size:36px;
+    font-weight:600;
+    color:var(--forest-deep);
+    line-height:1;
+  }
+  .greet-points .label{
+    font-size:11px;color:var(--ink-soft);
+    letter-spacing:.1em;text-transform:uppercase;
+  }
+
+  .question{
+    margin:28px 0 16px;
+    font-family:'Gaegu',cursive;
+    font-size:30px;
+    color:var(--earth);
+    font-weight:700;
+    transform:rotate(-.5deg);
+  }
+  .question::before{
+    content:"";
+    display:inline-block;
+    width:28px;height:2px;
+    background:var(--terracotta);
+    margin-right:10px;
+    vertical-align:middle;
+  }
+
+  .categories{
+    display:grid;
+    grid-template-columns:repeat(2, 1fr);
+    gap:14px;
+    flex:1;
+    align-content:start;
+  }
+  .cat{
+    background:rgba(255,255,255,.55);
+    border:1.5px solid rgba(45,95,63,.12);
+    border-radius:18px;
+    padding:14px 16px 16px;
+  }
+  .cat-head{
+    display:flex;align-items:center;gap:8px;
+    margin-bottom:10px;
+  }
+  .cat-icon{
+    width:32px;height:32px;border-radius:10px;
+    display:grid;place-items:center;
+    font-size:18px;
+  }
+  .cat-1 .cat-icon{background:#D9E8C9;}
+  .cat-2 .cat-icon{background:#F5DDC9;}
+  .cat-3 .cat-icon{background:#E0D4ED;}
+  .cat-4 .cat-icon{background:#FCE5B0;}
+  .cat-name{
+    font-family:'Gowun Batang',serif;
+    font-size:16px;font-weight:700;
+    color:var(--forest-deep);
+  }
+  .cat-en{
+    margin-left:auto;
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:11px;
+    color:var(--ink-soft);
+    letter-spacing:.05em;
+  }
+  .acts{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:8px;
+  }
+  .act{
+    background:var(--cream);
+    border:1.5px solid transparent;
+    border-radius:12px;
+    padding:10px 8px;
+    cursor:pointer;
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:13px;
+    color:var(--ink);
+    transition:all .15s;
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+    box-shadow:0 2px 0 rgba(0,0,0,.04);
+    -webkit-tap-highlight-color: rgba(45,95,63,.15);
+    touch-action: manipulation;
+  }
+  .act > *{pointer-events:none;}
+  .act:hover{
+    border-color:var(--moss);
+    background:#fff;
+    transform:translateY(-2px);
+    box-shadow:0 4px 0 rgba(45,95,63,.15), 0 6px 12px rgba(45,95,63,.08);
+  }
+  .act-emoji{font-size:22px;}
+  .act-pts{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:10px;
+    color:var(--terracotta-deep);
+  }
+
+  .nav-row{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:16px;padding-top:14px;
+    border-top:1.5px dashed rgba(45,95,63,.18);
+  }
+  .back-btn{
+    background:transparent;
+    border:none;
+    color:var(--ink-soft);
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:14px;
+    cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+    padding:8px 0;
+  }
+  .back-btn:hover{color:var(--forest-deep);}
+  .nav-hint{
+    font-family:'Fraunces',serif;font-style:italic;
+    color:var(--ink-soft);font-size:12px;
+  }
+
+  /* ===== TREE / CELEBRATION ===== */
+  .tree-view{
+    align-items:center;
+    justify-content:flex-start;
+  }
+  .tree-stage-info{
+    margin-top:18px;
+    text-align:center;
+  }
+  .tree-stage-info .stage-num{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    color:var(--terracotta-deep);
+    letter-spacing:.1em;
+    font-size:12px;
+  }
+  .tree-stage-info .stage-name{
+    margin-top:2px;
+    font-family:'Gowun Batang',serif;
+    font-size:28px;
+    font-weight:700;
+    color:var(--forest-deep);
+  }
+
+  .tree-canvas{
+    flex:1;
+    width:100%;
+    display:grid;place-items:end center;
+    position:relative;
+    margin-top:6px;
+  }
+  .tree-svg{
+    width:min(420px, 56%);
+    height:auto;
+  }
+
+  /* Floating points popup */
+  .points-pop{
+    position:absolute;
+    top:18%;
+    left:50%;
+    transform:translateX(-50%) scale(.6);
+    font-family:'Gaegu',cursive;
+    font-size:64px;
+    font-weight:700;
+    color:var(--terracotta);
+    text-shadow:0 4px 0 #fff, 0 6px 16px rgba(217,117,87,.35);
+    opacity:0;
+    pointer-events:none;
+  }
+  .points-pop.show{
+    animation:pop 1.6s ease forwards;
+  }
+  @keyframes pop{
+    0%{opacity:0;transform:translateX(-50%) scale(.4) translateY(20px);}
+    20%{opacity:1;transform:translateX(-50%) scale(1.1) translateY(-10px);}
+    40%{transform:translateX(-50%) scale(1) translateY(-10px);}
+    100%{opacity:0;transform:translateX(-50%) scale(1) translateY(-60px);}
+  }
+
+  /* Confetti leaves */
+  .leaf-particle{
+    position:absolute;
+    font-size:22px;
+    pointer-events:none;
+    opacity:0;
+  }
+  .leaf-particle.go{
+    animation:fall 2s ease forwards;
+  }
+  @keyframes fall{
+    0%{opacity:0; transform:translate(0,0) rotate(0);}
+    20%{opacity:1;}
+    100%{opacity:0; transform:var(--end);}
+  }
+
+  /* Progress bar */
+  .progress-card{
+    width:100%;
+    background:var(--paper);
+    border-radius:16px;
+    padding:14px 20px;
+    display:flex;align-items:center;gap:18px;
+    margin-top:14px;
+  }
+  .progress-info{
+    flex:1;
+  }
+  .progress-info .label{
+    font-size:12px;color:var(--ink-soft);
+    letter-spacing:.06em;
+  }
+  .progress-info .next{
+    font-family:'Gowun Batang',serif;
+    font-size:18px;color:var(--forest-deep);
+    font-weight:700;
+    margin-top:2px;
+  }
+  .progress-info .next em{
+    font-style:normal;
+    color:var(--terracotta);
+  }
+  .progress-bar{
+    flex:1.4;
+    height:14px;
+    background:var(--cream);
+    border-radius:99px;
+    overflow:hidden;
+    position:relative;
+    box-shadow:inset 0 2px 4px rgba(0,0,0,.06);
+  }
+  .progress-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--moss), var(--forest));
+    width:60%;
+    border-radius:99px;
+    transition:width .8s cubic-bezier(.2,.7,.3,1);
+    position:relative;
+  }
+  .progress-fill::after{
+    content:"";position:absolute;
+    top:2px;left:6px;right:6px;height:3px;
+    background:rgba(255,255,255,.35);
+    border-radius:99px;
+  }
+  .progress-num{
+    font-family:'Fraunces',serif;
+    font-size:24px;
+    color:var(--forest-deep);
+    font-weight:600;
+    line-height:1;
+  }
+  .progress-num span{
+    font-size:14px;color:var(--ink-soft);
+    font-style:italic;
+  }
+
+  .tree-actions{
+    display:flex;gap:10px;
+    margin-top:14px;width:100%;
+  }
+  .btn{
+    flex:1;
+    padding:14px 20px;
+    border-radius:14px;
+    border:none;
+    cursor:pointer;
+    font-family:'Gowun Batang',serif;
+    font-size:16px;font-weight:700;
+    transition:transform .15s, box-shadow .15s;
+  }
+  .btn-primary{
+    background:var(--forest);
+    color:var(--cream);
+    box-shadow:0 4px 0 var(--forest-deep);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--forest-deep);}
+  .btn-primary:active{transform:translateY(2px);box-shadow:0 2px 0 var(--forest-deep);}
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink-soft);
+    border:1.5px solid rgba(0,0,0,.12);
+  }
+  .btn-ghost:hover{background:rgba(0,0,0,.03);}
+
+  /* SVG tree elements */
+  .leaf-cluster, .branch, .trunk-extra, .fruit, .flower, .butterfly{
+    opacity:0;
+    transform-origin:center bottom;
+    transform:scale(0);
+    transition:all .6s cubic-bezier(.34,1.56,.64,1);
+  }
+  .stage-1 .l1{opacity:1;transform:scale(1);}
+  .stage-2 .l1, .stage-2 .l2{opacity:1;transform:scale(1);}
+  .stage-2 .l2{transition-delay:.15s;}
+  .stage-3 .l1,.stage-3 .l2,.stage-3 .l3,.stage-3 .branch-1{opacity:1;transform:scale(1);}
+  .stage-3 .l3{transition-delay:.1s;}
+  .stage-3 .branch-1{transition-delay:.2s;}
+  .stage-4 .l1,.stage-4 .l2,.stage-4 .l3,.stage-4 .l4,.stage-4 .branch-1,.stage-4 .branch-2{opacity:1;transform:scale(1);}
+  .stage-4 .l4{transition-delay:.1s;}
+  .stage-4 .branch-2{transition-delay:.2s;}
+  .stage-5 .l1,.stage-5 .l2,.stage-5 .l3,.stage-5 .l4,.stage-5 .l5,.stage-5 .branch-1,.stage-5 .branch-2,.stage-5 .flower-1,.stage-5 .flower-2{opacity:1;transform:scale(1);}
+  .stage-5 .flower-1,.stage-5 .flower-2{transition-delay:.3s;}
+  .stage-6 .leaf-cluster,.stage-6 .branch,.stage-6 .flower,.stage-6 .fruit-1,.stage-6 .fruit-2,.stage-6 .butterfly-1{opacity:1;transform:scale(1);}
+  .stage-6 .fruit-1,.stage-6 .fruit-2{transition-delay:.25s;}
+  .stage-6 .butterfly-1{transition-delay:.4s;animation:flutter 3s ease-in-out infinite;}
+
+  @keyframes flutter{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(8px,-6px) scale(1);}
+  }
+
+  /* Trunk grows over stages */
+  .trunk-base{transform-origin:center bottom;}
+  .stage-1 .trunk-base{transform:scaleY(.3);}
+  .stage-2 .trunk-base{transform:scaleY(.5);}
+  .stage-3 .trunk-base{transform:scaleY(.7);}
+  .stage-4 .trunk-base{transform:scaleY(.85);}
+  .stage-5 .trunk-base, .stage-6 .trunk-base{transform:scaleY(1);}
+  .trunk-base{transition:transform .8s cubic-bezier(.34,1.56,.64,1);}
+
+  /* ============= MY TREE / TEACHER VIEWS ============= */
+
+  .mode-chip{
+    color:var(--cream);
+    padding:5px 12px; border-radius:99px;
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:11px; letter-spacing:.06em;
+    display:inline-flex; align-items:center; gap:5px;
+  }
+  .mode-chip.teacher{background:var(--earth);}
+  .mode-chip.kid{background:var(--terracotta); color:#fff;}
+
+  .section-title{
+    font-family:'Gowun Batang',serif;
+    font-size:14px; color:var(--forest-deep);
+    font-weight:700;
+    display:flex; align-items:center; gap:8px;
+    margin-bottom:8px;
+  }
+  .section-title::before{
+    content:""; width:6px;height:6px;border-radius:50%;
+    background:var(--terracotta);
+  }
+  .section-title .en{
+    margin-left:auto;
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:11px; color:var(--ink-soft);
+    font-weight:400; letter-spacing:.04em;
+  }
+
+  /* === MY TREE VIEW === */
+  .mt-header{
+    display:flex; align-items:center; gap:14px;
+    padding:18px 0 16px;
+    border-bottom:1.5px dashed rgba(45,95,63,.18);
+  }
+  .mt-avatar{
+    width:60px;height:60px;border-radius:50%;
+    display:grid;place-items:center; font-size:32px;
+    background:var(--sky);
+    border:3px solid var(--moss-light);
+    flex-shrink:0;
+  }
+  .mt-name{
+    font-family:'Gowun Batang',serif;
+    font-size:24px; font-weight:700;
+    color:var(--forest-deep); line-height:1.1;
+  }
+  .mt-name .class-tag{
+    display:inline-block; margin-left:8px;
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:11px; font-weight:400;
+    color:var(--ink-soft);
+    background:var(--paper); padding:2px 10px;
+    border-radius:99px; vertical-align:middle;
+    letter-spacing:.04em;
+  }
+  .mt-greet{
+    font-family:'Gaegu',cursive;
+    color:var(--terracotta-deep); font-size:16px;
+    margin-top:4px;
+  }
+  .mt-name-block{flex:1; min-width:0;}
+
+  .stats-row{
+    display:grid; grid-template-columns:repeat(3,1fr);
+    gap:10px; margin:14px 0;
+  }
+  .stat-card{
+    background:var(--paper);
+    border-radius:14px; padding:12px 14px;
+    text-align:center;
+  }
+  .stat-card .num{
+    font-family:'Fraunces',serif; font-weight:600;
+    font-size:26px; color:var(--forest-deep); line-height:1;
+  }
+  .stat-card .num em{color:var(--terracotta); font-style:normal;}
+  .stat-card .label{
+    font-size:10px; color:var(--ink-soft);
+    letter-spacing:.1em; margin-top:5px;
+    text-transform:uppercase;
+    font-family:'Fraunces',serif; font-style:italic;
+  }
+
+  .mt-main{
+    flex:1;
+    display:grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap:14px;
+    margin-bottom:12px;
+    min-height:0;
+  }
+  .mt-tree-side{
+    background:rgba(255,255,255,.55);
+    border:1.5px solid rgba(45,95,63,.1);
+    border-radius:18px;
+    padding:14px;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    position:relative;
+  }
+  .mt-tree-side .tree-svg{width:78%; max-width:240px;}
+  .mt-stage-num{
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:11px; color:var(--terracotta-deep);
+    letter-spacing:.1em; margin-top:2px;
+  }
+  .mt-stage-label{
+    font-family:'Gowun Batang',serif;
+    font-size:18px; color:var(--forest-deep);
+    font-weight:700; margin-top:2px;
+  }
+
+  .mt-side-info{
+    display:flex; flex-direction:column; gap:14px;
+    overflow:hidden;
+  }
+  .mt-side-block{
+    background:rgba(255,255,255,.5);
+    border:1.5px solid rgba(45,95,63,.1);
+    border-radius:14px;
+    padding:12px 14px 14px;
+  }
+
+  /* Category bars */
+  .cat-bars{
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .cat-bar{
+    display:grid;
+    grid-template-columns: 88px 1fr 38px;
+    gap:10px; align-items:center;
+  }
+  .cat-bar .lbl{
+    font-size:12px; color:var(--ink);
+    display:flex; align-items:center; gap:5px;
+  }
+  .cat-bar .swatch{
+    width:8px; height:8px; border-radius:2px;
+    flex-shrink:0;
+  }
+  .cat-bar .track{
+    height:10px; background:var(--paper);
+    border-radius:99px; overflow:hidden;
+  }
+  .cat-bar .fill{
+    height:100%; border-radius:99px;
+    transition:width 1s cubic-bezier(.2,.7,.3,1);
+    width:0;
+  }
+  .cat-bar.nature .fill,  .cat-bar.nature .swatch  {background:var(--moss);}
+  .cat-bar.friend .fill,  .cat-bar.friend .swatch  {background:var(--terracotta);}
+  .cat-bar.promise .fill, .cat-bar.promise .swatch {background:#B89B5E;}
+  .cat-bar.honest .fill,  .cat-bar.honest .swatch  {background:var(--gold);}
+  .cat-bar .val{
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:12px; color:var(--ink-soft); text-align:right;
+  }
+
+  /* Activity log */
+  .activity-log{
+    display:flex; flex-direction:column;
+  }
+  .act-item{
+    display:flex; align-items:center; gap:10px;
+    padding:7px 0;
+    font-size:13px;
+    border-bottom:1px dashed rgba(45,95,63,.12);
+  }
+  .act-item:last-child{border-bottom:none;}
+  .act-item .ic{font-size:18px; width:22px; text-align:center;}
+  .act-item .nm{flex:1; color:var(--ink); font-family:'Gowun Dodum',sans-serif;}
+  .act-item .pt{
+    font-family:'Fraunces',serif; font-style:italic;
+    color:var(--terracotta-deep); font-size:12px; font-weight:600;
+  }
+  .act-item .tm{
+    color:var(--ink-soft); font-size:11px; min-width:46px;
+    text-align:right;
+    font-family:'Fraunces',serif; font-style:italic;
+  }
+
+  .mt-cta-row{
+    display:flex; gap:10px;
+  }
+
+  /* === TEACHER GARDEN === */
+  .garden-hero{
+    margin: 22px 0 14px;
+  }
+  .garden-hero h1{
+    font-family:'Gowun Batang',serif;
+    font-size:36px; color:var(--forest-deep);
+    font-weight:700;
+    line-height:1.1;
+  }
+  .garden-hero h1 .accent{
+    color:var(--terracotta);
+    font-family:'Gaegu',cursive;
+    display:inline-block;
+    transform:rotate(-2deg);
+    font-size:.85em;
+  }
+  .garden-hero p{
+    color:var(--ink-soft); font-size:14px;
+    margin-top:4px;
+  }
+  .garden-hero p em{
+    font-family:'Fraunces',serif; font-style:italic;
+    color:var(--terracotta-deep);
+  }
+
+  .garden-stats{
+    display:grid; grid-template-columns:repeat(3,1fr);
+    gap:10px; margin-bottom:14px;
+  }
+  .garden-stats .stat-card .num{font-size:22px;}
+  .garden-stats .stat-card .num em{
+    font-size:14px; color:var(--ink-soft); font-weight:400;
+    margin-left:2px;
+  }
+
+  .garden-toolbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .garden-filters{
+    display:flex; gap:6px;
+  }
+  .filter-pill{
+    background:transparent;
+    border:1.5px solid rgba(45,95,63,.18);
+    border-radius:99px;
+    padding:5px 12px;
+    font-family:'Gowun Dodum',sans-serif;
+    font-size:12px;
+    color:var(--ink-soft);
+    cursor:pointer;
+    transition:all .2s;
+  }
+  .filter-pill.is-active{
+    background:var(--forest);
+    color:var(--cream);
+    border-color:var(--forest);
+  }
+  .filter-pill:hover:not(.is-active){
+    border-color:var(--moss);
+    color:var(--forest);
+  }
+  .garden-count{
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:12px; color:var(--ink-soft);
+  }
+
+  .garden-grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:12px;
+    flex:1;
+    align-content:start;
+  }
+  .garden-card{
+    background:rgba(255,255,255,.6);
+    border:1.5px solid rgba(45,95,63,.12);
+    border-radius:16px;
+    padding:14px 10px 10px;
+    cursor:pointer;
+    transition:all .2s;
+    display:flex; flex-direction:column; align-items:center;
+    -webkit-tap-highlight-color: rgba(45,95,63,.15);
+    touch-action: manipulation;
+    position:relative;
+  }
+  .garden-card > *{pointer-events:none;}
+  .garden-card:hover{
+    transform:translateY(-3px);
+    border-color:var(--moss);
+    box-shadow:0 6px 16px rgba(45,95,63,.12);
+  }
+  .garden-card .mini-tree{width:90px; height:90px;}
+  .garden-card .gc-name{
+    font-family:'Gowun Batang',serif;
+    font-size:14px; color:var(--forest-deep); font-weight:700;
+    margin-top:4px;
+    display:flex; align-items:center; gap:5px;
+  }
+  .garden-card .gc-cls{
+    font-size:10px; color:var(--ink-soft);
+    letter-spacing:.06em; margin-top:1px;
+  }
+  .garden-card .gc-pts{
+    margin-top:6px;
+    display:flex; align-items:center; gap:6px;
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:12px;
+  }
+  .garden-card .gc-pts .pt{color:var(--terracotta-deep); font-weight:600;}
+  .garden-card .gc-pts .stg{color:var(--ink-soft);}
+  .garden-card.today-active{
+    border-color:var(--terracotta);
+    background:#FFF6EE;
+  }
+  .today-dot{
+    width:5px; height:5px; border-radius:50%;
+    background:var(--terracotta);
+    display:inline-block;
+  }
+  .garden-card .corner-badge{
+    position:absolute;
+    top:8px; right:8px;
+    font-size:9px;
+    color:var(--terracotta-deep);
+    font-family:'Fraunces',serif; font-style:italic;
+    background:#FFE8DA;
+    padding:2px 7px; border-radius:99px;
+  }
+
+  /* === CHILD DETAIL === */
+  .detail-header{
+    display:flex; align-items:center; gap:14px;
+    padding:14px 0 14px;
+    border-bottom:1.5px dashed rgba(45,95,63,.18);
+  }
+  .detail-meta{flex:1; min-width:0;}
+  .detail-meta .nm{
+    font-family:'Gowun Batang',serif;
+    font-size:24px; font-weight:700; color:var(--forest-deep);
+    line-height:1.1;
+  }
+  .detail-meta .cls{
+    font-size:11px; color:var(--ink-soft); letter-spacing:.06em;
+    margin-top:4px;
+  }
+  .detail-summary-pts{
+    text-align:right;
+    flex-shrink:0;
+  }
+  .detail-summary-pts .num{
+    font-family:'Fraunces',serif;
+    font-size:30px; font-weight:600; color:var(--forest-deep);
+    line-height:1;
+  }
+  .detail-summary-pts .stage-name{
+    font-family:'Gowun Batang',serif;
+    font-size:13px; color:var(--terracotta-deep);
+    margin-top:3px;
+  }
+
+  .detail-grid{
+    display:grid;
+    grid-template-columns: .9fr 1.1fr;
+    gap:12px;
+    margin-top:12px; flex:1;
+    min-height:0;
+  }
+  .detail-tree-card, .detail-chart-card{
+    background:rgba(255,255,255,.55);
+    border:1.5px solid rgba(45,95,63,.1);
+    border-radius:18px;
+    padding:14px 16px 16px;
+    display:flex; flex-direction:column;
+    overflow:hidden;
+  }
+  .detail-tree-card{align-items:center; justify-content:space-between;}
+  .detail-tree-card .tree-svg{width:75%; max-width:200px; flex:1; min-height:0;}
+
+  .chart-stack{
+    display:flex; flex-direction:column; gap:14px;
+    flex:1; min-height:0;
+  }
+
+  /* Line chart (SVG) */
+  .chart-line{
+    width:100%; height:140px;
+    display:block;
+  }
+  .chart-line .grid-line{stroke:rgba(45,95,63,.12); stroke-width:1; stroke-dasharray:2 4;}
+  .chart-line .axis-text{
+    fill:var(--ink-soft); font-size:9px;
+    font-family:'Fraunces',serif; font-style:italic;
+  }
+  .chart-line .area{fill:url(#lineGrad); opacity:.45;}
+  .chart-line .line{
+    fill:none; stroke:var(--forest); stroke-width:2.5;
+    stroke-linejoin:round; stroke-linecap:round;
+  }
+  .chart-line .dot{fill:var(--terracotta); stroke:var(--cream); stroke-width:2;}
+  .chart-line .dot-today{fill:var(--terracotta-deep); r:5;}
+
+  .legend{
+    display:flex; gap:14px; flex-wrap:wrap;
+    font-family:'Fraunces',serif; font-style:italic;
+    font-size:11px; color:var(--ink-soft);
+    margin-top:6px;
+  }
+  .legend .item{display:inline-flex; align-items:center; gap:5px;}
+  .legend .swatch{
+    width:8px; height:8px; border-radius:2px; display:inline-block;
+  }
+
+  .detail-actions{
+    display:flex; gap:10px; margin-top:12px;
+  }
+  .detail-actions .btn{font-size:14px; padding:12px 16px;}
+
+  /* ============= RESPONSIVE ============= */
+
+  /* Tablet (medium screens) */
+  @media (max-width:900px){
+    body{padding:20px 12px 60px;}
+    .view{padding:28px 28px 24px;}
+    .home-title{font-size:36px;}
+    .kids-grid{grid-template-columns:repeat(4, 1fr); gap:12px;}
+    .categories{grid-template-columns:1fr; gap:10px;}
+    .greet h2{font-size:26px;}
+    .question{font-size:24px;}
+  }
+
+  /* Mobile — drop tablet frame, fill viewport */
+  @media (max-width:640px){
+    body{
+      padding:0;
+      background:var(--cream);
+      min-height:100dvh;
+    }
+    .meta{display:none;} /* hide outer chrome labels on phone */
+    .tablet{
+      width:100%;
+      aspect-ratio:auto;
+      min-height:100dvh;
+      border-radius:0;
+      padding:0;
+      box-shadow:none;
+      background:transparent;
+    }
+    .tablet::before, .tablet::after{display:none;}
+    .screen{
+      border-radius:0;
+      min-height:100dvh;
+      height:auto;
+    }
+    .view{
+      position:relative; /* allow page scroll instead of absolute fill */
+      inset:auto;
+      min-height:100dvh;
+      padding:18px 16px 24px;
+    }
+
+    /* Topbar — compact */
+    .topbar{padding-bottom:12px;}
+    .brand-mark{width:36px;height:36px;font-size:18px;border-radius:10px;}
+    .brand-text .ko{font-size:14px;}
+    .brand-text .en{font-size:10px;}
+    .top-meta{font-size:12px;gap:8px;}
+    .top-meta > span:first-child{display:none;} /* drop the date, keep weather */
+    .weather{padding:4px 10px;font-size:12px;}
+
+    /* Home */
+    .home-title{font-size:28px; margin:24px 0 4px; line-height:1.2;}
+    .home-sub{font-size:14px;}
+    .home-sub em{display:block; margin-top:2px;}
+    .kids-grid{
+      grid-template-columns:repeat(3, 1fr);
+      gap:10px;
+      margin-top:20px;
+    }
+    .kid{padding:10px 6px 10px; gap:4px;}
+    .kid-avatar{width:44px;height:44px;font-size:22px;border-width:1.5px;}
+    .kid-name{font-size:14px;}
+    .kid-class{font-size:9px;}
+    .kid-mini{font-size:12px;}
+    .home-footer{
+      flex-direction:column-reverse;
+      gap:10px;
+      align-items:stretch;
+      text-align:center;
+      margin-top:14px;
+      padding-top:12px;
+    }
+    .teacher-btn{justify-content:center;width:100%;}
+
+    /* Activity select */
+    .greet{
+      margin-top:16px;
+      flex-wrap:wrap;
+      gap:12px;
+    }
+    .greet-tree{width:48px;height:48px;}
+    .greet-tree svg{width:34px;height:34px;}
+    .greet h2{font-size:22px;}
+    .greet > div:nth-child(2){flex:1; min-width:0;}
+    .greet p{font-size:13px;}
+    .greet-points .num{font-size:28px;}
+    .greet-points .label{font-size:10px;}
+    .question{font-size:22px; margin:20px 0 12px;}
+    .question::before{width:18px;}
+    .categories{gap:10px;}
+    .cat{padding:12px 12px 14px;}
+    .cat-name{font-size:14px;}
+    .cat-en{font-size:10px;}
+    .acts{grid-template-columns:repeat(3, 1fr); gap:6px;}
+    .act{padding:8px 4px; font-size:11px; gap:2px;}
+    .act-emoji{font-size:20px;}
+    .act-pts{font-size:9px;}
+    .nav-row{
+      flex-direction:column;
+      gap:6px;
+      align-items:flex-start;
+      margin-top:14px;
+    }
+    .nav-hint{font-size:11px;}
+
+    /* Tree / celebration */
+    .tree-stage-info{margin-top:12px;}
+    .tree-stage-info .stage-name{font-size:22px;}
+    .tree-svg{width:70%; max-width:280px;}
+    .points-pop{font-size:42px; top:8%;}
+    .progress-card{
+      flex-direction:column;
+      align-items:stretch;
+      gap:10px;
+      padding:12px 14px;
+    }
+    .progress-info .next{font-size:15px;}
+    .progress-num{align-self:flex-end; font-size:20px;}
+    .tree-actions{flex-direction:column-reverse; gap:8px;}
+    .btn{padding:14px 16px; font-size:15px;}
+
+    /* Topbar in tree view — keep recorded message visible */
+    .view[data-view="tree"] #recorded-msg{font-size:14px;}
+
+    /* My Tree mobile */
+    .mt-header{flex-wrap:wrap; gap:10px; padding:14px 0 12px;}
+    .mt-avatar{width:48px;height:48px;font-size:24px;}
+    .mt-name{font-size:18px;}
+    .mt-greet{font-size:13px;}
+    .stats-row{gap:6px;}
+    .stat-card{padding:8px 6px;}
+    .stat-card .num{font-size:20px;}
+    .stat-card .label{font-size:9px; letter-spacing:.06em;}
+    .mt-main{
+      grid-template-columns: 1fr;
+      gap:10px;
+    }
+    .mt-tree-side{padding:12px; min-height:220px;}
+    .mt-tree-side .tree-svg{width:60%; max-width:200px;}
+    .cat-bar{grid-template-columns: 70px 1fr 30px;}
+    .cat-bar .lbl{font-size:11px;}
+    .act-item{padding:6px 0;}
+    .act-item .nm{font-size:12px;}
+
+    /* Garden mobile */
+    .garden-hero h1{font-size:26px;}
+    .garden-hero p{font-size:12px;}
+    .garden-stats{gap:6px;}
+    .garden-stats .stat-card{padding:8px 6px;}
+    .garden-toolbar{flex-direction:column;align-items:flex-start;gap:8px;}
+    .garden-filters{overflow-x:auto; flex-wrap:nowrap; width:100%;}
+    .filter-pill{flex-shrink:0; font-size:11px;}
+    .garden-grid{grid-template-columns:repeat(2,1fr); gap:10px;}
+    .garden-card{padding:10px 8px 10px;}
+    .garden-card .mini-tree{width:80px;height:80px;}
+    .garden-card .gc-name{font-size:13px;}
+
+    /* Detail mobile */
+    .detail-header{padding:12px 0; gap:10px;}
+    .detail-meta .nm{font-size:20px;}
+    .detail-summary-pts .num{font-size:24px;}
+    .detail-summary-pts .stage-name{font-size:12px;}
+    .detail-grid{
+      grid-template-columns:1fr;
+      gap:10px;
+    }
+    .detail-tree-card{min-height:180px;}
+    .detail-tree-card .tree-svg{width:55%; max-width:180px;}
+    .detail-actions{flex-direction:column;}
+  }
+
+  /* Very small phones */
+  @media (max-width:380px){
+    .kids-grid{grid-template-columns:repeat(2, 1fr);}
+    .acts{grid-template-columns:repeat(2, 1fr);}
+    .home-title{font-size:24px;}
+    .greet h2{font-size:20px;}
+    .garden-grid{grid-template-columns:1fr;}
+    .garden-card{flex-direction:row; align-items:center; padding:10px 12px;}
+    .garden-card .mini-tree{width:60px;height:60px;}
+    .garden-card .gc-name, .garden-card .gc-cls, .garden-card .gc-pts{
+      align-self:flex-start; margin-top:0;
+    }
+    .garden-card > div:not(.mini-tree){
+      margin-left:10px;
+      display:flex; flex-direction:column; gap:2px; flex:1;
+    }
+  }
+</style>
+</head>
+<body>
+
+<p class="meta"><strong>Tablet UI Mockup</strong> · 온포인트 성장 트리 시스템 — 유아 셀프 입력 화면</p>
+
+<div class="tablet">
+  <div class="screen">
+
+    <!-- ============= 1. HOME / NAME SELECT ============= -->
+    <section class="view is-active" data-view="home">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">溫</div>
+          <div class="brand-text">
+            <div class="ko">온포인트 성장 트리</div>
+            <div class="en">Onpoint · Growth Tree</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span>2026년 5월 4일 (월)</span>
+          <span class="weather">☀️ 맑음 · 18°</span>
+        </div>
+      </div>
+
+      <h1 class="home-title">오늘 누가 왔나요? <span class="accent">🌿</span></h1>
+      <p class="home-sub">내 이름을 톡 눌러주세요. <em>Tap your name to begin.</em></p>
+
+      <div class="kids-grid" id="kids-grid"></div>
+
+      <div class="home-footer">
+        <span>남평초 병설유치원 · 1반</span>
+        <button class="teacher-btn" data-go="garden">
+          🔒 교사 모드
+        </button>
+      </div>
+    </section>
+
+    <!-- ============= 2. ACTIVITY SELECT ============= -->
+    <section class="view" data-view="activity">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">溫</div>
+          <div class="brand-text">
+            <div class="ko">온포인트 성장 트리</div>
+            <div class="en">Onpoint · Growth Tree</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span>2026년 5월 4일 (월)</span>
+        </div>
+      </div>
+
+      <div class="greet">
+        <div class="greet-tree">
+          <svg viewBox="0 0 60 60"><circle cx="30" cy="22" r="14" fill="#87A878"/><rect x="27" y="32" width="6" height="20" fill="#6B4423" rx="2"/></svg>
+        </div>
+        <div>
+          <h2>안녕, <span class="name" id="hello-name">민준</span>아!</h2>
+          <p>오늘도 와줘서 고마워요. 함께 나무를 키워볼까요?</p>
+        </div>
+        <div class="greet-points">
+          <div class="num" id="current-points">17</div>
+          <div class="label">오늘의 점수</div>
+        </div>
+      </div>
+
+      <h3 class="question">오늘 무엇을 했어요?</h3>
+
+      <div class="categories">
+        <div class="cat cat-1">
+          <div class="cat-head">
+            <div class="cat-icon">🌳</div>
+            <div class="cat-name">자연을 사랑해요</div>
+            <div class="cat-en">Care for Nature</div>
+          </div>
+          <div class="acts">
+            <button class="act" data-pts="10" data-name="분리수거">
+              <span class="act-emoji">♻️</span><span>분리수거</span><span class="act-pts">+10</span>
+            </button>
+            <button class="act" data-pts="10" data-name="우유갑 모으기">
+              <span class="act-emoji">🥛</span><span>우유갑 모으기</span><span class="act-pts">+10</span>
+            </button>
+            <button class="act" data-pts="5" data-name="에너지 절약">
+              <span class="act-emoji">💡</span><span>에너지 절약</span><span class="act-pts">+5</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cat cat-2">
+          <div class="cat-head">
+            <div class="cat-icon">🤝</div>
+            <div class="cat-name">친구를 도왔어요</div>
+            <div class="cat-en">Care for Friends</div>
+          </div>
+          <div class="acts">
+            <button class="act" data-pts="10" data-name="양보하기">
+              <span class="act-emoji">🫶</span><span>양보하기</span><span class="act-pts">+10</span>
+            </button>
+            <button class="act" data-pts="10" data-name="도와주기">
+              <span class="act-emoji">🤲</span><span>도와주기</span><span class="act-pts">+10</span>
+            </button>
+            <button class="act" data-pts="5" data-name="함께 놀기">
+              <span class="act-emoji">🧸</span><span>함께 놀기</span><span class="act-pts">+5</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cat cat-3">
+          <div class="cat-head">
+            <div class="cat-icon">✋</div>
+            <div class="cat-name">약속을 지켰어요</div>
+            <div class="cat-en">Be Responsible</div>
+          </div>
+          <div class="acts">
+            <button class="act" data-pts="5" data-name="정리정돈">
+              <span class="act-emoji">🧹</span><span>정리정돈</span><span class="act-pts">+5</span>
+            </button>
+            <button class="act" data-pts="5" data-name="손 씻기">
+              <span class="act-emoji">🧼</span><span>손 씻기</span><span class="act-pts">+5</span>
+            </button>
+            <button class="act" data-pts="10" data-name="편식 안 하기">
+              <span class="act-emoji">🥕</span><span>편식 안 하기</span><span class="act-pts">+10</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cat cat-4">
+          <div class="cat-head">
+            <div class="cat-icon">💛</div>
+            <div class="cat-name">솔직했어요</div>
+            <div class="cat-en">Be Honest</div>
+          </div>
+          <div class="acts">
+            <button class="act" data-pts="15" data-name="사실대로 말하기">
+              <span class="act-emoji">💬</span><span>사실대로 말하기</span><span class="act-pts">+15</span>
+            </button>
+            <button class="act" data-pts="15" data-name="잘못 인정하기">
+              <span class="act-emoji">🙇</span><span>잘못 인정하기</span><span class="act-pts">+15</span>
+            </button>
+            <button class="act" data-pts="10" data-name="고맙다 말하기">
+              <span class="act-emoji">🙏</span><span>고맙다 말하기</span><span class="act-pts">+10</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button class="back-btn" data-go="home">← 다른 친구 차례예요</button>
+        <button class="back-btn" data-go="mytree" style="color:var(--terracotta-deep);">🌳 내 나무 보기 →</button>
+      </div>
+    </section>
+
+    <!-- ============= 3. TREE / CELEBRATION ============= -->
+    <section class="view tree-view" data-view="tree">
+      <div class="topbar" style="width:100%;">
+        <div class="brand">
+          <div class="brand-mark">溫</div>
+          <div class="brand-text">
+            <div class="ko">온포인트 성장 트리</div>
+            <div class="en">Onpoint · Growth Tree</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span id="recorded-msg" style="color:var(--terracotta-deep);font-family:'Gaegu',cursive;font-size:18px;">잘했어요, 민준이! ✨</span>
+        </div>
+      </div>
+
+      <div class="tree-stage-info">
+        <div class="stage-num">STAGE <span id="stage-num">3</span> / 27</div>
+        <div class="stage-name" id="stage-name">🌳 어린 나무</div>
+      </div>
+
+      <div class="tree-canvas">
+        <div class="points-pop" id="points-pop">+10점!</div>
+        <div id="leaf-layer"></div>
+
+        <svg class="tree-svg" id="tree-svg" viewBox="0 0 400 380" xmlns="http://www.w3.org/2000/svg">
+          <!-- ground -->
+          <ellipse cx="200" cy="360" rx="160" ry="14" fill="#9C7349" opacity=".4"/>
+          <ellipse cx="200" cy="358" rx="140" ry="8" fill="#6B4423" opacity=".5"/>
+
+          <!-- trunk base (always visible, scales) -->
+          <g class="trunk-base">
+            <path d="M 195 360 Q 192 280 196 220 Q 198 180 200 150"
+                  stroke="#6B4423" stroke-width="14" stroke-linecap="round" fill="none"/>
+            <path d="M 196 220 Q 192 218 188 215" stroke="#6B4423" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </g>
+
+          <!-- branches -->
+          <g class="branch branch-1">
+            <path d="M 198 200 Q 170 180 145 175" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/>
+          </g>
+          <g class="branch branch-2">
+            <path d="M 200 175 Q 230 160 255 158" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/>
+          </g>
+
+          <!-- leaf clusters (layered foliage) -->
+          <g class="leaf-cluster l1">
+            <ellipse cx="200" cy="160" rx="42" ry="38" fill="#87A878"/>
+            <ellipse cx="195" cy="155" rx="34" ry="30" fill="#A1BD8B"/>
+          </g>
+          <g class="leaf-cluster l2">
+            <ellipse cx="170" cy="145" rx="32" ry="28" fill="#B8CFA0"/>
+            <ellipse cx="175" cy="142" rx="22" ry="20" fill="#D2E0BF"/>
+          </g>
+          <g class="leaf-cluster l3">
+            <ellipse cx="230" cy="148" rx="34" ry="30" fill="#7B9F6B"/>
+            <ellipse cx="235" cy="144" rx="24" ry="22" fill="#A1BD8B"/>
+          </g>
+          <g class="leaf-cluster l4">
+            <ellipse cx="135" cy="170" rx="28" ry="24" fill="#9CB686"/>
+          </g>
+          <g class="leaf-cluster l5">
+            <ellipse cx="265" cy="155" rx="26" ry="22" fill="#8FAE78"/>
+          </g>
+
+          <!-- flowers -->
+          <g class="flower flower-1">
+            <circle cx="160" cy="155" r="5" fill="#F5BFA9"/>
+            <circle cx="160" cy="155" r="2" fill="#D9A441"/>
+          </g>
+          <g class="flower flower-2">
+            <circle cx="245" cy="170" r="5" fill="#F5BFA9"/>
+            <circle cx="245" cy="170" r="2" fill="#D9A441"/>
+          </g>
+
+          <!-- fruits -->
+          <g class="fruit fruit-1">
+            <circle cx="180" cy="180" r="6" fill="#D9594D"/>
+            <path d="M 180 174 L 180 170" stroke="#6B4423" stroke-width="1.5"/>
+          </g>
+          <g class="fruit fruit-2">
+            <circle cx="220" cy="175" r="6" fill="#D9594D"/>
+            <path d="M 220 169 L 220 165" stroke="#6B4423" stroke-width="1.5"/>
+          </g>
+
+          <!-- butterfly -->
+          <g class="butterfly butterfly-1" transform="translate(110 110)">
+            <ellipse cx="0" cy="0" rx="6" ry="4" fill="#D97757" opacity=".85"/>
+            <ellipse cx="-7" cy="-3" rx="5" ry="6" fill="#D97757" opacity=".85"/>
+            <ellipse cx="7" cy="-3" rx="5" ry="6" fill="#D97757" opacity=".85"/>
+          </g>
+
+          <!-- grass tufts -->
+          <path d="M 80 358 L 78 348 L 84 350 L 82 358 Z" fill="#7B9F6B"/>
+          <path d="M 320 358 L 318 350 L 324 348 L 322 358 Z" fill="#7B9F6B"/>
+          <path d="M 60 360 L 62 354 L 66 358" stroke="#7B9F6B" stroke-width="1.5" fill="none"/>
+          <path d="M 340 360 L 342 354 L 346 358" stroke="#7B9F6B" stroke-width="1.5" fill="none"/>
+        </svg>
+      </div>
+
+      <div class="progress-card">
+        <div class="progress-info">
+          <div class="label">다음 단계까지</div>
+          <div class="next">앞으로 <em><span id="needed">3</span>점</em>이면 한 단계 더 자라요!</div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-num"><span id="bar-current">17</span> <span>/ 20</span></div>
+      </div>
+
+      <div class="tree-actions">
+        <button class="btn btn-ghost" data-go="home">끝났어요</button>
+        <button class="btn btn-primary" data-go="activity">또 기록하기 →</button>
+      </div>
+    </section>
+
+    <!-- ============= 4. MY TREE (자기 나무 보기) ============= -->
+    <section class="view mytree-view" data-view="mytree">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">溫</div>
+          <div class="brand-text">
+            <div class="ko">온포인트 성장 트리</div>
+            <div class="en">Onpoint · Growth Tree</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span class="mode-chip kid">🌱 내 나무</span>
+        </div>
+      </div>
+
+      <div class="mt-header">
+        <div class="mt-avatar" id="mt-avatar">🦊</div>
+        <div class="mt-name-block">
+          <div class="mt-name">
+            <span id="mt-name">민준</span>
+            <span class="class-tag" id="mt-cls">유치원</span>
+          </div>
+          <div class="mt-greet" id="mt-greet">잘 자라고 있어요!</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="num">+<em><span id="mt-today">10</span></em></div>
+          <div class="label">Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="num"><span id="mt-week">42</span></div>
+          <div class="label">This Week</div>
+        </div>
+        <div class="stat-card">
+          <div class="num"><span id="mt-total">17</span></div>
+          <div class="label">Total</div>
+        </div>
+      </div>
+
+      <div class="mt-main">
+        <div class="mt-tree-side">
+          <svg class="tree-svg" id="mt-tree-svg" viewBox="0 0 400 380" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="200" cy="360" rx="160" ry="14" fill="#9C7349" opacity=".4"/>
+            <ellipse cx="200" cy="358" rx="140" ry="8" fill="#6B4423" opacity=".5"/>
+            <g class="trunk-base">
+              <path d="M 195 360 Q 192 280 196 220 Q 198 180 200 150" stroke="#6B4423" stroke-width="14" stroke-linecap="round" fill="none"/>
+            </g>
+            <g class="branch branch-1"><path d="M 198 200 Q 170 180 145 175" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+            <g class="branch branch-2"><path d="M 200 175 Q 230 160 255 158" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+            <g class="leaf-cluster l1"><ellipse cx="200" cy="160" rx="42" ry="38" fill="#87A878"/><ellipse cx="195" cy="155" rx="34" ry="30" fill="#A1BD8B"/></g>
+            <g class="leaf-cluster l2"><ellipse cx="170" cy="145" rx="32" ry="28" fill="#B8CFA0"/><ellipse cx="175" cy="142" rx="22" ry="20" fill="#D2E0BF"/></g>
+            <g class="leaf-cluster l3"><ellipse cx="230" cy="148" rx="34" ry="30" fill="#7B9F6B"/><ellipse cx="235" cy="144" rx="24" ry="22" fill="#A1BD8B"/></g>
+            <g class="leaf-cluster l4"><ellipse cx="135" cy="170" rx="28" ry="24" fill="#9CB686"/></g>
+            <g class="leaf-cluster l5"><ellipse cx="265" cy="155" rx="26" ry="22" fill="#8FAE78"/></g>
+            <g class="flower flower-1"><circle cx="160" cy="155" r="5" fill="#F5BFA9"/><circle cx="160" cy="155" r="2" fill="#D9A441"/></g>
+            <g class="flower flower-2"><circle cx="245" cy="170" r="5" fill="#F5BFA9"/><circle cx="245" cy="170" r="2" fill="#D9A441"/></g>
+            <g class="fruit fruit-1"><circle cx="180" cy="180" r="6" fill="#D9594D"/></g>
+            <g class="fruit fruit-2"><circle cx="220" cy="175" r="6" fill="#D9594D"/></g>
+            <g class="butterfly butterfly-1" transform="translate(110 110)">
+              <ellipse cx="0" cy="0" rx="6" ry="4" fill="#D97757" opacity=".85"/>
+              <ellipse cx="-7" cy="-3" rx="5" ry="6" fill="#D97757" opacity=".85"/>
+              <ellipse cx="7" cy="-3" rx="5" ry="6" fill="#D97757" opacity=".85"/>
+            </g>
+          </svg>
+          <div class="mt-stage-num">STAGE <span id="mt-stage-num">3</span> / 27</div>
+          <div class="mt-stage-label" id="mt-stage-label">🌳 어린 나무</div>
+        </div>
+        <div class="mt-side-info">
+          <div class="mt-side-block">
+            <div class="section-title">활동 영역별 <span class="en">By Category</span></div>
+            <div class="cat-bars" id="mt-cat-bars"></div>
+          </div>
+          <div class="mt-side-block">
+            <div class="section-title">최근 기록 <span class="en">Recent</span></div>
+            <div class="activity-log" id="mt-activity-log"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-cta-row">
+        <button class="btn btn-ghost" data-go="home">끝났어요</button>
+        <button class="btn btn-primary" data-go="activity">활동 기록하기 →</button>
+      </div>
+    </section>
+
+    <!-- ============= 5. TEACHER GARDEN (우리 반 정원) ============= -->
+    <section class="view garden-view" data-view="garden">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">溫</div>
+          <div class="brand-text">
+            <div class="ko">온포인트 성장 트리</div>
+            <div class="en">Onpoint · Growth Tree</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span class="mode-chip teacher">🔒 교사 모드</span>
+          <button class="back-btn" data-go="home">나가기</button>
+        </div>
+      </div>
+
+      <div class="garden-hero">
+        <h1>우리 반 정원 <span class="accent">🌳</span></h1>
+        <p>2026년 5월 4일 월요일 · <em>Park's Class · Garden View</em></p>
+      </div>
+
+      <div class="garden-stats">
+        <div class="stat-card">
+          <div class="num"><span id="g-active">8</span> <em>/ 12</em></div>
+          <div class="label">오늘 기록함</div>
+        </div>
+        <div class="stat-card">
+          <div class="num"><span id="g-avg">29.6</span></div>
+          <div class="label">평균 누적</div>
+        </div>
+        <div class="stat-card">
+          <div class="num"><span id="g-top">유나</span></div>
+          <div class="label">가장 큰 나무</div>
+        </div>
+      </div>
+
+      <div class="garden-toolbar">
+        <div class="garden-filters">
+          <button class="filter-pill is-active" data-filter="all">전체</button>
+          <button class="filter-pill" data-filter="today">오늘 기록</button>
+          <button class="filter-pill" data-filter="kinder">유치원</button>
+          <button class="filter-pill" data-filter="elem">초등</button>
+          <button class="filter-pill" data-filter="missing">기록 없음</button>
+        </div>
+        <span class="garden-count" id="garden-count">12명</span>
+      </div>
+
+      <div class="garden-grid" id="garden-grid"></div>
+    </section>
+
+    <!-- ============= 6. CHILD DETAIL (아이 상세 + 그래프) ============= -->
+    <section class="view detail-view" data-view="detail">
+      <div class="topbar">
+        <div class="brand">
+          <button class="back-btn" data-go="garden" style="font-size:18px;padding:0;margin-right:6px;">←</button>
+          <div class="brand-text">
+            <div class="ko" id="det-title">민준이의 성장 기록</div>
+            <div class="en">Detail View</div>
+          </div>
+        </div>
+        <div class="top-meta">
+          <span class="mode-chip teacher">🔒 교사 모드</span>
+        </div>
+      </div>
+
+      <div class="detail-header">
+        <div class="mt-avatar" id="det-avatar">🦊</div>
+        <div class="detail-meta">
+          <div class="nm" id="det-name">민준</div>
+          <div class="cls" id="det-cls">유치원 · 6세</div>
+        </div>
+        <div class="detail-summary-pts">
+          <div class="num" id="det-total">17</div>
+          <div class="stage-name" id="det-stage">🌳 어린 나무 (3/27)</div>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-tree-card">
+          <div class="section-title">현재 나무 <span class="en">Current Tree</span></div>
+          <svg class="tree-svg" id="det-tree-svg" viewBox="0 0 400 380" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="200" cy="360" rx="160" ry="14" fill="#9C7349" opacity=".4"/>
+            <ellipse cx="200" cy="358" rx="140" ry="8" fill="#6B4423" opacity=".5"/>
+            <g class="trunk-base">
+              <path d="M 195 360 Q 192 280 196 220 Q 198 180 200 150" stroke="#6B4423" stroke-width="14" stroke-linecap="round" fill="none"/>
+            </g>
+            <g class="branch branch-1"><path d="M 198 200 Q 170 180 145 175" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+            <g class="branch branch-2"><path d="M 200 175 Q 230 160 255 158" stroke="#6B4423" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+            <g class="leaf-cluster l1"><ellipse cx="200" cy="160" rx="42" ry="38" fill="#87A878"/><ellipse cx="195" cy="155" rx="34" ry="30" fill="#A1BD8B"/></g>
+            <g class="leaf-cluster l2"><ellipse cx="170" cy="145" rx="32" ry="28" fill="#B8CFA0"/><ellipse cx="175" cy="142" rx="22" ry="20" fill="#D2E0BF"/></g>
+            <g class="leaf-cluster l3"><ellipse cx="230" cy="148" rx="34" ry="30" fill="#7B9F6B"/><ellipse cx="235" cy="144" rx="24" ry="22" fill="#A1BD8B"/></g>
+            <g class="leaf-cluster l4"><ellipse cx="135" cy="170" rx="28" ry="24" fill="#9CB686"/></g>
+            <g class="leaf-cluster l5"><ellipse cx="265" cy="155" rx="26" ry="22" fill="#8FAE78"/></g>
+            <g class="flower flower-1"><circle cx="160" cy="155" r="5" fill="#F5BFA9"/></g>
+            <g class="flower flower-2"><circle cx="245" cy="170" r="5" fill="#F5BFA9"/></g>
+            <g class="fruit fruit-1"><circle cx="180" cy="180" r="6" fill="#D9594D"/></g>
+            <g class="fruit fruit-2"><circle cx="220" cy="175" r="6" fill="#D9594D"/></g>
+          </svg>
+          <div class="mt-stage-num">한 단계 더 자라기까지 <span style="color:var(--forest-deep);font-style:normal;font-weight:600;" id="det-needed">3</span>점</div>
+        </div>
+
+        <div class="detail-chart-card">
+          <div class="chart-stack">
+            <div class="chart-block">
+              <div class="section-title">최근 14일 점수 추이 <span class="en">14-day Trend</span></div>
+              <svg class="chart-line" id="det-line" viewBox="0 0 320 140" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#87A878" stop-opacity="0.6"/>
+                    <stop offset="100%" stop-color="#87A878" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div class="chart-block">
+              <div class="section-title">활동 영역별 누적 <span class="en">Category Total</span></div>
+              <div class="cat-bars" id="det-cat-bars"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-actions">
+        <button class="btn btn-ghost" onclick="alert('관찰 메모 입력 창 (별도 시안)')">📝 관찰 메모 추가</button>
+        <button class="btn btn-primary" onclick="alert('학부모 분기 리포트 생성 (별도 시안)')">📨 학부모 리포트 만들기</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<p class="meta">
+  화면 흐름 : <strong>이름 선택 → 활동 선택 → 성장 시각화</strong>
+  · 27단계 성장 매핑 · 20점당 1단계 자동 승격
+</p>
+
+<script>
+  // ====== Roster ======
+  const roster = [
+    {name:'민준', cls:'유치원', emoji:'🦊', points:17},
+    {name:'서윤', cls:'유치원', emoji:'🐰', points:9},
+    {name:'하준', cls:'1학년',  emoji:'🐻', points:24},
+    {name:'지우', cls:'2학년',  emoji:'🐼', points:5},
+    {name:'예은', cls:'3학년',  emoji:'🦔', points:38},
+    {name:'태윤', cls:'3학년',  emoji:'🐯', points:12},
+    {name:'채아', cls:'4학년',  emoji:'🐨', points:42},
+    {name:'도윤', cls:'4학년',  emoji:'🦉', points:21},
+    {name:'수아', cls:'5학년',  emoji:'🐶', points:55},
+    {name:'은우', cls:'5학년',  emoji:'🐹', points:33},
+    {name:'유나', cls:'6학년',  emoji:'🐱', points:71},
+    {name:'재현', cls:'6학년',  emoji:'🦝', points:48},
+  ];
+
+  // Render kids grid
+  const grid = document.getElementById('kids-grid');
+  grid.innerHTML = roster.map((k,i)=>`
+    <button class="kid" data-idx="${i}" type="button">
+      <span class="kid-avatar">${k.emoji}</span>
+      <span class="kid-name">${k.name}</span>
+      <span class="kid-class">${k.cls}</span>
+      <span class="kid-mini"><span class="leaf">🌱</span>${k.points}</span>
+    </button>
+  `).join('');
+  // Attach handlers directly to each button (more reliable than delegation in some sandboxed iframes)
+  grid.querySelectorAll('.kid').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = +btn.dataset.idx;
+      state.kid = roster[idx];
+      document.getElementById('hello-name').textContent = state.kid.name;
+      document.getElementById('current-points').textContent = state.kid.points;
+      showView('activity');
+    });
+  });
+
+  // ====== Stage logic ======
+  const STAGES = [
+    {n:0, name:'🌰 씨앗',     cls:'stage-0'},
+    {n:1, name:'🌱 새싹',     cls:'stage-1'},
+    {n:2, name:'🌿 어린잎',   cls:'stage-2'},
+    {n:3, name:'🌳 어린 나무', cls:'stage-3'},
+    {n:4, name:'🌳 자라는 나무', cls:'stage-4'},
+    {n:5, name:'🌸 꽃이 핀 나무', cls:'stage-5'},
+    {n:6, name:'🍎 열매 맺은 나무', cls:'stage-6'},
+  ];
+  function stageFor(points){
+    // 20점당 1단계, 데모용으로 6단계까지 압축
+    const s = Math.min(STAGES.length-1, Math.floor(points/20)+1);
+    return STAGES[Math.max(0,s)];
+  }
+
+  // ====== State ======
+  const state = { kid:null };
+
+  // ====== Navigation ======
+  function showView(name){
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('is-active'));
+    document.querySelector(`.view[data-view="${name}"]`).classList.add('is-active');
+  }
+  document.querySelectorAll('[data-go]').forEach(btn=>{
+    btn.addEventListener('click', ()=> showView(btn.dataset.go));
+  });
+
+  // Activity tap → tree celebration
+  document.querySelectorAll('.act').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const pts = +btn.dataset.pts;
+      const name = btn.dataset.name;
+      state.kid.points += pts;
+      // update points pop
+      const pop = document.getElementById('points-pop');
+      pop.textContent = `+${pts}점!`;
+      pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+      // recorded message
+      document.getElementById('recorded-msg').innerHTML = `${name} · 잘했어요, ${state.kid.name}이! ✨`;
+      // update tree
+      renderTree();
+      spawnLeaves();
+      showView('tree');
+    });
+  });
+
+  function renderTree(){
+    const svg = document.getElementById('tree-svg');
+    const stg = stageFor(state.kid.points);
+    svg.classList.remove('stage-0','stage-1','stage-2','stage-3','stage-4','stage-5','stage-6');
+    svg.classList.add(stg.cls);
+    document.getElementById('stage-num').textContent = stg.n;
+    document.getElementById('stage-name').textContent = stg.name;
+
+    const inStage = state.kid.points % 20;
+    const pct = Math.max(6, Math.min(100, (inStage/20)*100));
+    document.getElementById('progress-fill').style.width = pct+'%';
+    document.getElementById('bar-current').textContent = inStage;
+    document.getElementById('needed').textContent = (20 - inStage);
+  }
+
+  // confetti leaves
+  const leafChars = ['🍃','🌿','🌱','✨'];
+  function spawnLeaves(){
+    const layer = document.getElementById('leaf-layer');
+    layer.innerHTML = '';
+    for(let i=0;i<14;i++){
+      const el = document.createElement('span');
+      el.className = 'leaf-particle';
+      el.textContent = leafChars[Math.floor(Math.random()*leafChars.length)];
+      const x = (Math.random()-0.5)*500;
+      const y = 200 + Math.random()*150;
+      const r = (Math.random()-0.5)*720;
+      el.style.left = '50%';
+      el.style.top  = '40%';
+      el.style.setProperty('--end', `translate(${x}px, ${y}px) rotate(${r}deg)`);
+      el.style.animationDelay = (Math.random()*.4)+'s';
+      layer.appendChild(el);
+      requestAnimationFrame(()=> el.classList.add('go'));
+    }
+  }
+
+  // ====================================================================
+  //  My Tree / Teacher Garden / Child Detail
+  // ====================================================================
+
+  const ACTIVITIES = {
+    '분리수거':       {emoji:'♻️', cat:'nature',  pts:10},
+    '우유갑 모으기':  {emoji:'🥛', cat:'nature',  pts:10},
+    '에너지 절약':    {emoji:'💡', cat:'nature',  pts:5},
+    '양보하기':       {emoji:'🫶', cat:'friend',  pts:10},
+    '도와주기':       {emoji:'🤲', cat:'friend',  pts:10},
+    '함께 놀기':      {emoji:'🧸', cat:'friend',  pts:5},
+    '정리정돈':       {emoji:'🧹', cat:'promise', pts:5},
+    '손 씻기':        {emoji:'🧼', cat:'promise', pts:5},
+    '편식 안 하기':   {emoji:'🥕', cat:'promise', pts:10},
+    '사실대로 말하기': {emoji:'💬', cat:'honest',  pts:15},
+    '잘못 인정하기':  {emoji:'🙇', cat:'honest',  pts:15},
+    '고맙다 말하기':  {emoji:'🙏', cat:'honest',  pts:10},
+  };
+  const ACT_NAMES = Object.keys(ACTIVITIES);
+  const CAT_LABEL = {nature:'자연', friend:'친구', promise:'약속', honest:'솔직'};
+
+  // Deterministic per-kid history (memoized)
+  const histories = {};
+  function seeded(seed){
+    let s = seed | 0 || 1;
+    return ()=> { s = (s*9301 + 49297) % 233280; return s/233280; };
+  }
+  function getHistory(kid){
+    if(histories[kid.name]) return histories[kid.name];
+    const rand = seeded(kid.name.charCodeAt(0)*31 + kid.points*7 + 113);
+
+    // Daily distribution over 14 days (last index = today)
+    const daily = new Array(14).fill(0);
+    let remain = kid.points;
+    let guard = 0;
+    while(remain > 0 && guard++ < 200){
+      const i = Math.floor(rand()*14);
+      const a = ACT_NAMES[Math.floor(rand()*ACT_NAMES.length)];
+      const pts = ACTIVITIES[a].pts;
+      if(pts > remain){ daily[i] += remain; remain = 0; break; }
+      daily[i] += pts;
+      remain -= pts;
+    }
+
+    // Recent activity log
+    const log = [];
+    let logRem = Math.min(kid.points, 70);
+    while(logRem > 0 && log.length < 7){
+      const a = ACT_NAMES[Math.floor(rand()*ACT_NAMES.length)];
+      const def = ACTIVITIES[a];
+      if(def.pts > logRem) break;
+      log.push({
+        name: a,
+        emoji: def.emoji,
+        cat: def.cat,
+        pts: def.pts,
+        ago: log.length === 0 ? '방금' : `${log.length*2 + Math.floor(rand()*4)}시간 전`
+      });
+      logRem -= def.pts;
+    }
+
+    // Category totals (reconstruct from kid.points via random sampling)
+    const cats = {nature:0, friend:0, promise:0, honest:0};
+    let pending = kid.points;
+    guard = 0;
+    while(pending > 0 && guard++ < 200){
+      const a = ACT_NAMES[Math.floor(rand()*ACT_NAMES.length)];
+      const def = ACTIVITIES[a];
+      if(def.pts > pending){ cats[def.cat] += pending; pending = 0; break; }
+      cats[def.cat] += def.pts;
+      pending -= def.pts;
+    }
+
+    histories[kid.name] = {daily, log, cats};
+    return histories[kid.name];
+  }
+
+  // Greetings by stage
+  const GREETS = [
+    '씨앗부터 시작해요!',
+    '새싹이 났어요 🌱',
+    '잘하고 있어요 💚',
+    '나무가 자라고 있어요!',
+    '대단해요! 멋진 나무예요',
+    '꽃이 피었어요 🌸',
+    '열매가 맺혔어요 🍎'
+  ];
+
+  // ====== My Tree render ======
+  function renderMyTree(){
+    const k = state.kid; if(!k) return;
+    const h = getHistory(k);
+    const stg = stageFor(k.points);
+
+    document.getElementById('mt-avatar').textContent = k.emoji;
+    document.getElementById('mt-name').textContent = k.name;
+    document.getElementById('mt-cls').textContent = k.cls;
+    document.getElementById('mt-today').textContent = h.daily[13] || 0;
+    document.getElementById('mt-week').textContent = h.daily.slice(-7).reduce((a,b)=>a+b,0);
+    document.getElementById('mt-total').textContent = k.points;
+    document.getElementById('mt-stage-num').textContent = stg.n;
+    document.getElementById('mt-stage-label').textContent = stg.name;
+    document.getElementById('mt-greet').textContent = GREETS[Math.min(stg.n, GREETS.length-1)];
+
+    const svg = document.getElementById('mt-tree-svg');
+    svg.classList.remove('stage-0','stage-1','stage-2','stage-3','stage-4','stage-5','stage-6');
+    svg.classList.add(stg.cls);
+
+    renderCatBars('mt-cat-bars', h.cats, Math.max(1, k.points));
+    renderActivityLog('mt-activity-log', h.log);
+  }
+
+  function renderCatBars(elId, cats, total){
+    const html = ['nature','friend','promise','honest'].map(c=>`
+      <div class="cat-bar ${c}">
+        <span class="lbl"><span class="swatch"></span>${CAT_LABEL[c]}</span>
+        <div class="track"><div class="fill"></div></div>
+        <span class="val">${cats[c]||0}점</span>
+      </div>
+    `).join('');
+    document.getElementById(elId).innerHTML = html;
+    requestAnimationFrame(()=>{
+      document.querySelectorAll(`#${elId} .cat-bar`).forEach(bar=>{
+        const c = bar.classList[1];
+        const v = cats[c]||0;
+        bar.querySelector('.fill').style.width = ((v/total)*100)+'%';
+      });
+    });
+  }
+
+  function renderActivityLog(elId, log){
+    const el = document.getElementById(elId);
+    if(!log.length){
+      el.innerHTML = '<div class="act-item" style="justify-content:center;color:var(--ink-soft);font-size:12px;padding:14px 0;">아직 기록이 없어요</div>';
+      return;
+    }
+    el.innerHTML = log.map(l=>`
+      <div class="act-item">
+        <span class="ic">${l.emoji}</span>
+        <span class="nm">${l.name}</span>
+        <span class="pt">+${l.pts}</span>
+        <span class="tm">${l.ago}</span>
+      </div>
+    `).join('');
+  }
+
+  // ====== Mini tree for garden cards ======
+  function makeMiniTree(stageNum){
+    const colors = ['#9C7349','#A1BD8B','#87A878','#7B9F6B','#5E8156','#5E8156','#4A6B43'];
+    const sizes = [10, 14, 20, 26, 30, 32, 34];
+    const s = Math.min(6, Math.max(0, stageNum));
+    const cy = 70 - sizes[s]/2;
+    return `<svg class="mini-tree" viewBox="0 0 100 100">
+      <ellipse cx="50" cy="92" rx="32" ry="3" fill="#9C7349" opacity=".4"/>
+      <rect x="46" y="${100-sizes[s]-22}" width="8" height="${20+s*2}" rx="2" fill="#6B4423"/>
+      <circle cx="50" cy="${cy}" r="${sizes[s]}" fill="${colors[s]}"/>
+      ${s>=3?`<circle cx="38" cy="${cy-2}" r="${sizes[s]*.55}" fill="${colors[s]}" opacity=".85"/>`:''}
+      ${s>=3?`<circle cx="62" cy="${cy-2}" r="${sizes[s]*.55}" fill="${colors[s]}" opacity=".85"/>`:''}
+      ${s>=5?`<circle cx="42" cy="${cy+2}" r="2.5" fill="#F5BFA9"/>`:''}
+      ${s>=5?`<circle cx="58" cy="${cy-3}" r="2.5" fill="#F5BFA9"/>`:''}
+      ${s>=6?`<circle cx="38" cy="${cy+5}" r="3" fill="#D9594D"/>`:''}
+      ${s>=6?`<circle cx="62" cy="${cy+5}" r="3" fill="#D9594D"/>`:''}
+    </svg>`;
+  }
+
+  // ====== Garden render ======
+  let currentFilter = 'all';
+  function renderGarden(){
+    let kids = roster.slice();
+    if(currentFilter === 'today') kids = kids.filter(k => getHistory(k).daily[13] > 0);
+    else if(currentFilter === 'kinder') kids = kids.filter(k => k.cls === '유치원');
+    else if(currentFilter === 'elem') kids = kids.filter(k => k.cls !== '유치원');
+    else if(currentFilter === 'missing') kids = kids.filter(k => getHistory(k).daily[13] === 0);
+
+    const grid = document.getElementById('garden-grid');
+    grid.innerHTML = kids.map(k=>{
+      const stg = stageFor(k.points);
+      const idx = roster.indexOf(k);
+      const todayPts = getHistory(k).daily[13] || 0;
+      const todayClass = todayPts > 0 ? 'today-active' : '';
+      const todayBadge = todayPts > 0 ? `<span class="corner-badge">+${todayPts}</span>` : '';
+      const stgShort = stg.name.split(' ').slice(-1)[0];
+      return `<button class="garden-card ${todayClass}" data-detail="${idx}" type="button">
+        ${todayBadge}
+        ${makeMiniTree(stg.n)}
+        <div class="gc-name">${k.emoji} ${k.name}</div>
+        <div class="gc-cls">${k.cls}</div>
+        <div class="gc-pts"><span class="pt">${k.points}점</span><span class="stg">· ${stgShort}</span></div>
+      </button>`;
+    }).join('');
+    document.getElementById('garden-count').textContent = `${kids.length}명`;
+
+    // Stats
+    const todayCount = roster.filter(k => getHistory(k).daily[13] > 0).length;
+    document.getElementById('g-active').textContent = todayCount;
+    document.getElementById('g-avg').textContent = (roster.reduce((s,k)=>s+k.points,0)/roster.length).toFixed(1);
+    const top = roster.slice().sort((a,b)=>b.points-a.points)[0];
+    document.getElementById('g-top').textContent = top.name;
+
+    // Detail nav
+    grid.querySelectorAll('.garden-card').forEach(card=>{
+      card.addEventListener('click', ()=>{
+        state.kid = roster[+card.dataset.detail];
+        showView('detail');
+      });
+    });
+  }
+
+  // Filter pills
+  document.querySelectorAll('.filter-pill').forEach(pill=>{
+    pill.addEventListener('click', ()=>{
+      document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('is-active'));
+      pill.classList.add('is-active');
+      currentFilter = pill.dataset.filter;
+      renderGarden();
+    });
+  });
+
+  // ====== Child Detail render ======
+  function renderDetail(){
+    const k = state.kid; if(!k) return;
+    const h = getHistory(k);
+    const stg = stageFor(k.points);
+
+    document.getElementById('det-title').textContent = `${k.name}이의 성장 기록`;
+    document.getElementById('det-avatar').textContent = k.emoji;
+    document.getElementById('det-name').textContent = k.name;
+    document.getElementById('det-cls').textContent = k.cls;
+    document.getElementById('det-total').textContent = k.points;
+    document.getElementById('det-stage').textContent = `${stg.name} (${stg.n}/27)`;
+    document.getElementById('det-needed').textContent = (20 - (k.points % 20));
+
+    const svg = document.getElementById('det-tree-svg');
+    svg.classList.remove('stage-0','stage-1','stage-2','stage-3','stage-4','stage-5','stage-6');
+    svg.classList.add(stg.cls);
+
+    drawLineChart(h.daily);
+    renderCatBars('det-cat-bars', h.cats, Math.max(1, k.points));
+  }
+
+  function drawLineChart(data){
+    const svg = document.getElementById('det-line');
+    const padL=28, padR=12, padT=18, padB=22;
+    const w=320, h=140;
+    const innerW = w - padL - padR;
+    const innerH = h - padT - padB;
+    const max = Math.max(...data, 5);
+    const stepX = innerW / (data.length - 1);
+    const pts = data.map((v,i) => ({
+      x: padL + i*stepX,
+      y: padT + innerH - (v/max)*innerH,
+      v
+    }));
+    const linePath = pts.reduce((a,p,i)=> a + (i===0?`M${p.x},${p.y}`:` L${p.x},${p.y}`), '');
+    const areaPath = linePath + ` L${pts[pts.length-1].x},${padT+innerH} L${pts[0].x},${padT+innerH} Z`;
+    const dots = pts.map((p,i) =>
+      `<circle class="dot${i===pts.length-1?' dot-today':''}" cx="${p.x}" cy="${p.y}" r="${i===pts.length-1?5:3}"/>`
+    ).join('');
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#87A878" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#87A878" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <line class="grid-line" x1="${padL}" y1="${padT}" x2="${w-padR}" y2="${padT}"/>
+      <line class="grid-line" x1="${padL}" y1="${padT+innerH/2}" x2="${w-padR}" y2="${padT+innerH/2}"/>
+      <line class="grid-line" x1="${padL}" y1="${padT+innerH}" x2="${w-padR}" y2="${padT+innerH}"/>
+      <text class="axis-text" x="${padL-4}" y="${padT+3}" text-anchor="end">${max}</text>
+      <text class="axis-text" x="${padL-4}" y="${padT+innerH/2+3}" text-anchor="end">${Math.round(max/2)}</text>
+      <text class="axis-text" x="${padL-4}" y="${padT+innerH+3}" text-anchor="end">0</text>
+      <text class="axis-text" x="${padL}" y="${h-6}" text-anchor="start">2주전</text>
+      <text class="axis-text" x="${padL+innerW/2}" y="${h-6}" text-anchor="middle">1주전</text>
+      <text class="axis-text" x="${w-padR}" y="${h-6}" text-anchor="end">오늘</text>
+      <path class="area" d="${areaPath}"/>
+      <path class="line" d="${linePath}"/>
+      ${dots}
+    `;
+  }
+
+  // ====== Hook into showView ======
+  const _origShowView = showView;
+  showView = function(name){
+    _origShowView(name);
+    if(name === 'mytree') renderMyTree();
+    if(name === 'garden') renderGarden();
+    if(name === 'detail') renderDetail();
+  };
+</script>
+</body>
+</html>
